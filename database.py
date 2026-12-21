@@ -10,6 +10,8 @@
 
 # print("Connexion réussie !")
 
+
+# ce fichier est utilisé pour se connecter à la base de données PostgreSQL.
 import os
 import psycopg2
 from dotenv import load_dotenv
