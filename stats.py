@@ -1,3 +1,4 @@
+import csv
 from database import get_connection
 
 
@@ -68,3 +69,26 @@ def afficher_tableau_de_bord():
 
     print("\n--- Total des penalites ---")
     print(f"{total_penalites()}")
+
+
+def exporter_csv():
+    nom_fichier = "statistiques.csv"
+    with open(nom_fichier, "w", newline="", encoding="utf-8-sig") as f:
+        writer = csv.writer(f, delimiter=";")
+
+        writer.writerow(["LIVRES LES PLUS EMPRUNTES"])
+        writer.writerow(["Titre", "Nombre d'emprunts"])
+        for titre, nb in livres_plus_empruntes():
+            writer.writerow([titre, nb])
+
+        writer.writerow([])
+        writer.writerow(["ADHERENTS EN RETARD"])
+        writer.writerow(["Nom", "Prenom", "Email", "Livre", "Jours de retard"])
+        for nom, prenom, email, titre, jours in adherents_en_retard():
+            writer.writerow([nom, prenom, email, titre, jours])
+
+        writer.writerow([])
+        writer.writerow(["TOTAL DES PENALITES"])
+        writer.writerow([total_penalites()])
+
+    print(f"Export termine : fichier '{nom_fichier}' cree.")
