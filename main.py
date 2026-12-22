@@ -2,6 +2,7 @@ from livres import (lister_livres, rechercher_livre, ajouter_livre,
                     ajouter_exemplaire, creer_auteur)
 from adherents import lister_adherents, ajouter_adherent
 from emprunts import enregistrer_emprunt, enregistrer_retour, reserver_livre
+from stats import afficher_tableau_de_bord
 
 
 def afficher_menu():
@@ -16,6 +17,7 @@ def afficher_menu():
     print("8. Enregistrer un retour")
     print("9. Ajouter un auteur")
     print("10. Reserver un livre")
+    print("11. Tableau de bord")
     print("0. Quitter")
 
 
@@ -45,6 +47,8 @@ def main():
             creer_auteur()
         elif choix == "10":
             reserver_livre()
+        elif choix == "11":
+            afficher_tableau_de_bord()
         elif choix == "0":
             print("Au revoir !")
             break
