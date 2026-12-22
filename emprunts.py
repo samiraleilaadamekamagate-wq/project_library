@@ -1,6 +1,8 @@
 from datetime import date, timedelta
 from database import get_connection
 
+TARIF_PAR_JOUR = 100  # penalite par jour de retard
+
 
 def lister_exemplaires():
     conn = get_connection()
@@ -33,7 +35,6 @@ def enregistrer_emprunt():
     conn = get_connection()
     cur = conn.cursor()
     try:
-        # 1. L'adherent existe ? Quel est son abonnement ?
         cur.execute("""
             SELECT ab.max_emprunts, ab.duree_max_pret
             FROM adherent a
@@ -46,7 +47,6 @@ def enregistrer_emprunt():
             return
         max_emprunts, duree = ligne
 
-        # 2. REGLE 1 : limite d'emprunts
         cur.execute(
             "SELECT COUNT(*) FROM emprunt "
             "WHERE email = %s AND date_retour_effective IS NULL",
@@ -58,7 +58,6 @@ def enregistrer_emprunt():
                   f"(maximum : {max_emprunts}).")
             return
 
-        # 3. REGLE 2 : exemplaire deja emprunte
         cur.execute(
             "SELECT 1 FROM emprunt "
             "WHERE id_exemplaire = %s AND date_retour_effective IS NULL",
@@ -68,7 +67,6 @@ def enregistrer_emprunt():
             print("Refuse : cet exemplaire est deja emprunte.")
             return
 
-        # 4. Tout est bon : on enregistre
         aujourdhui = date.today()
         retour_prevu = aujourdhui + timedelta(days=duree)
         cur.execute(
@@ -81,6 +79,78 @@ def enregistrer_emprunt():
     except Exception as e:
         conn.rollback()
         print("Erreur : l'emprunt n'a pas ete enregistre.")
+        print(e)
+    finally:
+        cur.close()
+        conn.close()
+
+
+def lister_emprunts_en_cours():
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute("""
+        SELECT em.id_emprunt, l.titre, em.email, em.date_retour_prevue
+        FROM emprunt em
+        JOIN exemplaire e ON em.id_exemplaire = e.id_exemplaire
+        JOIN livre l ON e.isbn = l.isbn
+        WHERE em.date_retour_effective IS NULL
+        ORDER BY em.id_emprunt
+    """)
+    lignes = cur.fetchall()
+    cur.close()
+    conn.close()
+
+    print("\n--- EMPRUNTS EN COURS ---")
+    if not lignes:
+        print("Aucun emprunt en cours.")
+    for id_emp, titre, email, prevu in lignes:
+        print(f"{id_emp} | {titre} | {email} | retour prevu le {prevu}")
+
+
+def enregistrer_retour():
+    lister_emprunts_en_cours()
+    id_emprunt = input("\nNumero de l'emprunt a rendre : ")
+
+    conn = get_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            "SELECT date_retour_prevue, date_retour_effective "
+            "FROM emprunt WHERE id_emprunt = %s",
+            (id_emprunt,)
+        )
+        ligne = cur.fetchone()
+        if ligne is None:
+            print("Refuse : emprunt introuvable.")
+            return
+        retour_prevu, retour_effectif = ligne
+        if retour_effectif is not None:
+            print("Refuse : cet emprunt a deja ete rendu.")
+            return
+
+        aujourdhui = date.today()
+        cur.execute(
+            "UPDATE emprunt SET date_retour_effective = %s WHERE id_emprunt = %s",
+            (aujourdhui, id_emprunt)
+        )
+
+        if aujourdhui > retour_prevu:
+            jours_retard = (aujourdhui - retour_prevu).days
+            montant = jours_retard * TARIF_PAR_JOUR
+            cur.execute(
+                "INSERT INTO penalite (montant, payee, id_emprunt) "
+                "VALUES (%s, %s, %s)",
+                (montant, False, id_emprunt)
+            )
+            print(f"Retour enregistre avec {jours_retard} jour(s) de retard.")
+            print(f"Penalite : {jours_retard} x {TARIF_PAR_JOUR} = {montant}")
+        else:
+            print("Retour enregistre. Aucun retard, pas de penalite.")
+
+        conn.commit()
+    except Exception as e:
+        conn.rollback()
+        print("Erreur : le retour n'a pas ete enregistre.")
         print(e)
     finally:
         cur.close()

@@ -50,6 +50,34 @@ def afficher_choix(requete, titre):
         print("  ", " | ".join(str(x) for x in ligne))
 
 
+def creer_auteur():
+    """Cree un auteur et retourne son numero (None si echec)."""
+    nom = input("Nom de l'auteur : ")
+    prenom = input("Prenom de l'auteur : ")
+    nationalite = input("Nationalite : ")
+
+    conn = get_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            "INSERT INTO auteur (nom, prenom, nationalite) "
+            "VALUES (%s, %s, %s) RETURNING id_auteur",
+            (nom, prenom, nationalite)
+        )
+        id_auteur = cur.fetchone()[0]
+        conn.commit()
+        print(f"Auteur ajoute avec succes ! ")
+        return id_auteur
+    except Exception as e:
+        conn.rollback()
+        print("Erreur : l'auteur n'a pas ete ajoute.")
+        print(e)
+        return None
+    finally:
+        cur.close()
+        conn.close()
+
+
 def ajouter_livre():
     isbn = input("ISBN : ")
     titre = input("Titre : ")
@@ -62,8 +90,16 @@ def ajouter_livre():
     afficher_choix("SELECT id_editeur, nom FROM editeur ORDER BY id_editeur", "Editeurs :")
     id_editeur = input("Numero de l'editeur : ")
 
-    afficher_choix("SELECT id_auteur, prenom, nom FROM auteur ORDER BY id_auteur", "Auteurs :")
-    id_auteur = input("Numero de l'auteur : ")
+    reponse = input("\nL'auteur existe deja dans la base ? (o/n) : ").lower()
+    if reponse == "n":
+        print("Creation du nouvel auteur :")
+        id_auteur = creer_auteur()
+        if id_auteur is None:
+            print("Livre non ajoute (auteur non cree).")
+            return
+    else:
+        afficher_choix("SELECT id_auteur, prenom, nom FROM auteur ORDER BY id_auteur", "Auteurs :")
+        id_auteur = input("Numero de l'auteur : ")
 
     conn = get_connection()
     cur = conn.cursor()
@@ -86,7 +122,6 @@ def ajouter_livre():
     finally:
         cur.close()
         conn.close()
-
 
 
 def ajouter_exemplaire():
