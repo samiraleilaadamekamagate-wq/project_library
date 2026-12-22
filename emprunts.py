@@ -155,3 +155,62 @@ def enregistrer_retour():
     finally:
         cur.close()
         conn.close()
+
+
+
+
+
+def reserver_livre():
+    lister_exemplaires()
+    email = input("\nEmail de l'adherent : ")
+    isbn = input("ISBN du livre a reserver : ")
+
+    conn = get_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT 1 FROM adherent WHERE email = %s", (email,))
+        if cur.fetchone() is None:
+            print("Refuse : adherent introuvable.")
+            return
+
+        cur.execute("SELECT titre FROM livre WHERE isbn = %s", (isbn,))
+        ligne = cur.fetchone()
+        if ligne is None:
+            print("Refuse : livre introuvable.")
+            return
+        titre = ligne[0]
+
+        cur.execute("""
+            SELECT COUNT(*) FROM exemplaire e
+            WHERE e.isbn = %s
+              AND NOT EXISTS (SELECT 1 FROM emprunt em
+                              WHERE em.id_exemplaire = e.id_exemplaire
+                                AND em.date_retour_effective IS NULL)
+        """, (isbn,))
+        if cur.fetchone()[0] > 0:
+            print(f"Refuse : '{titre}' est disponible, vous pouvez l'emprunter.")
+            return
+
+        cur.execute(
+            "SELECT 1 FROM reservation "
+            "WHERE email = %s AND isbn = %s AND statut = 'en attente'",
+            (email, isbn)
+        )
+        if cur.fetchone() is not None:
+            print("Refuse : cet adherent a deja reserve ce livre.")
+            return
+
+        cur.execute(
+            "INSERT INTO reservation (date_reservation, statut, isbn, email) "
+            "VALUES (%s, %s, %s, %s)",
+            (date.today(), "en attente", isbn, email)
+        )
+        conn.commit()
+        print(f"Reservation enregistree pour '{titre}' (en attente).")
+    except Exception as e:
+        conn.rollback()
+        print("Erreur : la reservation n'a pas ete enregistree.")
+        print(e)
+    finally:
+        cur.close()
+        conn.close()

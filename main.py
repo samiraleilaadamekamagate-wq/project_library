@@ -1,7 +1,7 @@
 from livres import (lister_livres, rechercher_livre, ajouter_livre,
                     ajouter_exemplaire, creer_auteur)
 from adherents import lister_adherents, ajouter_adherent
-from emprunts import enregistrer_emprunt, enregistrer_retour
+from emprunts import enregistrer_emprunt, enregistrer_retour, reserver_livre
 
 
 def afficher_menu():
@@ -15,6 +15,7 @@ def afficher_menu():
     print("7. Enregistrer un emprunt")
     print("8. Enregistrer un retour")
     print("9. Ajouter un auteur")
+    print("10. Reserver un livre")
     print("0. Quitter")
 
 
@@ -42,6 +43,8 @@ def main():
             enregistrer_retour()
         elif choix == "9":
             creer_auteur()
+        elif choix == "10":
+            reserver_livre()
         elif choix == "0":
             print("Au revoir !")
             break
